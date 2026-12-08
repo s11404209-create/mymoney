@@ -227,7 +227,7 @@
 <body>
   <div class="container">
     <h1>個人記帳本與匯出管理</h1>
-    <p class="subtitle">資料會自動保存在瀏覽器中，也可隨時匯出 CSV 表格或 JSON 備份。</p>
+    <p class="subtitle">資料會自動保存在瀏覽器中，設定 Webhook 後也可同步至 Google 試算表，並可隨時匯出 CSV 表格或 JSON 備份。</p>
 
     <div class="stats">
       <div class="stat-card">
@@ -339,6 +339,8 @@
 
   <script>
     const STORAGE_KEY = "my_money_tracker_v1";
+    const SHEET_WEBHOOK_URL = ""; // 貼上你的 Google Apps Script /exec 網址
+
     let records = loadRecords();
     let editingId = null;
 
@@ -369,6 +371,20 @@
 
     function saveRecords() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    async function syncToGoogleSheet(record) {
+      if (!SHEET_WEBHOOK_URL || !record) return;
+      try {
+        await fetch(SHEET_WEBHOOK_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(record)
+        });
+      } catch (err) {
+        console.warn("同步到 Google 試算表失敗，已保留在本機：", err);
+      }
     }
 
     function formatMoney(num) {
@@ -467,6 +483,7 @@
       }
 
       saveRecords();
+      syncToGoogleSheet(entry);
       render();
       itemInput.value = "";
       amountInput.value = "";
@@ -476,8 +493,18 @@
     });
 
     window.togglePaid = function(id) {
-      records = records.map(r => (r.id === id ? { ...r, paid: !r.paid } : r));
+      let updatedRecord = null;
+      records = records.map(r => {
+        if (r.id === id) {
+          updatedRecord = { ...r, paid: !r.paid };
+          return updatedRecord;
+        }
+        return r;
+      });
       saveRecords();
+      if (updatedRecord) {
+        syncToGoogleSheet(updatedRecord);
+      }
       render();
     };
 
