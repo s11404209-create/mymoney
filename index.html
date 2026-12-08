@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人記帳本與匯出管理</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      border: none;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: #eef2ff;
+      color: #1e40af;
+      width: auto;
+      padding: 8px 14px;
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      width: auto;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+
+    .btn-ghost {
+      background: #f3f4f6;
+      color: var(--text);
+      width: auto;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toolbar-group input, .toolbar-group select {
+      width: auto;
+      min-width: 140px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 700;
+      color: #374151;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      width: auto;
+    }
+
+    .badge-paid {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .badge-unpaid {
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 12px;
+    }
+
+    .note {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>個人記帳本與匯出管理</h1>
+    <p class="subtitle">資料會自動保存在瀏覽器中，也可隨時匯出 CSV 表格或 JSON 備份。</p>
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">總紀錄筆數</div>
+        <div class="stat-value" id="statCount">0 筆</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">總金額</div>
+        <div class="stat-value" id="statTotal">$0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已付款金額</div>
+        <div class="stat-value" id="statPaid" style="color: var(--success);">$0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">未付款金額</div>
+        <div class="stat-value" id="statUnpaid" style="color: var(--warn);">$0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <form id="entryForm" class="form-grid">
+        <div>
+          <label for="dateInput">日期</label>
+          <input type="date" id="dateInput" required />
+        </div>
+        <div>
+          <label for="itemInput">物品／項目名稱</label>
+          <input type="text" id="itemInput" placeholder="例如：午餐、耳機、房租" required />
+        </div>
+        <div>
+          <label for="amountInput">金額</label>
+          <input type="number" id="amountInput" min="0" step="any" placeholder="0" required />
+        </div>
+        <div>
+          <label for="methodInput">付款方式</label>
+          <select id="methodInput">
+            <option value="現金">現金</option>
+            <option value="信用卡">信用卡</option>
+            <option value="簽帳金融卡">簽帳金融卡</option>
+            <option value="LINE Pay / 行動支付">LINE Pay / 行動支付</option>
+            <option value="轉帳">轉帳</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div>
+          <label for="paidInput">付款狀態</label>
+          <select id="paidInput">
+            <option value="paid">已付款</option>
+            <option value="unpaid">未付款</option>
+          </select>
+        </div>
+        <div>
+          <label for="noteInput">備註（選填）</label>
+          <input type="text" id="noteInput" placeholder="可填用途或補充" />
+        </div>
+        <div>
+          <button type="submit" class="btn-primary" id="submitBtn">新增紀錄</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input type="text" id="searchInput" placeholder="搜尋物品或備註..." />
+          <select id="filterMethod">
+            <option value="ALL">全部付款方式</option>
+            <option value="現金">現金</option>
+            <option value="信用卡">信用卡</option>
+            <option value="簽帳金融卡">簽帳金融卡</option>
+            <option value="LINE Pay / 行動支付">LINE Pay / 行動支付</option>
+            <option value="轉帳">轉帳</option>
+            <option value="其他">其他</option>
+          </select>
+          <select id="filterPaid">
+            <option value="ALL">全部付款狀態</option>
+            <option value="paid">已付款</option>
+            <option value="unpaid">未付款</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <button type="button" class="btn-secondary" id="exportCsvBtn">匯出 CSV 表格</button>
+          <button type="button" class="btn-secondary" id="exportJsonBtn">匯出 JSON 備份</button>
+          <button type="button" class="btn-ghost" id="importJsonBtn">匯入 JSON</button>
+          <input type="file" id="importFileInput" accept=".json" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>物品／項目</th>
+              <th>金額</th>
+              <th>付款方式</th>
+              <th>付款了沒</th>
+              <th>備註</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+      <p class="note">提示：點擊表格中的「已付款」或「未付款」標籤可直接切換狀態；換新裝置前建議先按「匯出 JSON 備份」。</p>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "my_money_tracker_v1";
+    let records = loadRecords();
+    let editingId = null;
+
+    const dateInput = document.getElementById("dateInput");
+    const itemInput = document.getElementById("itemInput");
+    const amountInput = document.getElementById("amountInput");
+    const methodInput = document.getElementById("methodInput");
+    const paidInput = document.getElementById("paidInput");
+    const noteInput = document.getElementById("noteInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const entryForm = document.getElementById("entryForm");
+
+    const searchInput = document.getElementById("searchInput");
+    const filterMethod = document.getElementById("filterMethod");
+    const filterPaid = document.getElementById("filterPaid");
+    const recordsBody = document.getElementById("recordsBody");
+
+    dateInput.value = new Date().toISOString().slice(0, 10);
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecords() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function formatMoney(num) {
+      return "$" + Number(num || 0).toLocaleString("zh-Hant-TW");
+    }
+
+    function renderStats(list) {
+      const total = list.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+      const paid = list.filter(r => r.paid).reduce((sum, r) => sum + Number(r.amount || 0), 0);
+      const unpaid = list.filter(r => !r.paid).reduce((sum, r) => sum + Number(r.amount || 0), 0);
+
+      document.getElementById("statCount").textContent = `${list.length} 筆`;
+      document.getElementById("statTotal").textContent = formatMoney(total);
+      document.getElementById("statPaid").textContent = formatMoney(paid);
+      document.getElementById("statUnpaid").textContent = formatMoney(unpaid);
+    }
+
+    function getFilteredRecords() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const method = filterMethod.value;
+      const paidFilter = filterPaid.value;
+
+      return records.filter(r => {
+        const matchKeyword =
+          !keyword ||
+          (r.item && r.item.toLowerCase().includes(keyword)) ||
+          (r.note && r.note.toLowerCase().includes(keyword));
+        const matchMethod = method === "ALL" || r.method === method;
+        const matchPaid =
+          paidFilter === "ALL" ||
+          (paidFilter === "paid" && r.paid) ||
+          (paidFilter === "unpaid" && !r.paid);
+        return matchKeyword && matchMethod && matchPaid;
+      });
+    }
+
+    function render() {
+      const filtered = getFilteredRecords();
+      renderStats(filtered);
+
+      if (filtered.length === 0) {
+        recordsBody.innerHTML = `<tr><td colspan="7" class="empty">目前沒有符合的記帳紀錄</td></tr>`;
+        return;
+      }
+
+      recordsBody.innerHTML = filtered
+        .map(r => `
+          <tr>
+            <td>${escapeHtml(r.date)}</td>
+            <td>${escapeHtml(r.item)}</td>
+            <td><strong>${formatMoney(r.amount)}</strong></td>
+            <td>${escapeHtml(r.method)}</td>
+            <td>
+              <button type="button" class="badge ${r.paid ? "badge-paid" : "badge-unpaid"}" onclick="togglePaid('${r.id}')">
+                ${r.paid ? "已付款" : "未付款"}
+              </button>
+            </td>
+            <td>${escapeHtml(r.note || "")}</td>
+            <td>
+              <button type="button" class="btn-ghost" onclick="startEdit('${r.id}')">編輯</button>
+              <button type="button" class="btn-danger" onclick="deleteRecord('${r.id}')">刪除</button>
+            </td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    entryForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const entry = {
+        id: editingId || String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6),
+        date: dateInput.value,
+        item: itemInput.value.trim(),
+        amount: Number(amountInput.value),
+        method: methodInput.value,
+        paid: paidInput.value === "paid",
+        note: noteInput.value.trim()
+      };
+
+      if (!entry.item || Number.isNaN(entry.amount)) return;
+
+      if (editingId) {
+        records = records.map(r => (r.id === editingId ? entry : r));
+        editingId = null;
+        submitBtn.textContent = "新增紀錄";
+      } else {
+        records.unshift(entry);
+      }
+
+      saveRecords();
+      render();
+      itemInput.value = "";
+      amountInput.value = "";
+      noteInput.value = "";
+      paidInput.value = "paid";
+      itemInput.focus();
+    });
+
+    window.togglePaid = function(id) {
+      records = records.map(r => (r.id === id ? { ...r, paid: !r.paid } : r));
+      saveRecords();
+      render();
+    };
+
+    window.startEdit = function(id) {
+      const target = records.find(r => r.id === id);
+      if (!target) return;
+      editingId = id;
+      dateInput.value = target.date;
+      itemInput.value = target.item;
+      amountInput.value = target.amount;
+      methodInput.value = target.method;
+      paidInput.value = target.paid ? "paid" : "unpaid";
+      noteInput.value = target.note || "";
+      submitBtn.textContent = "儲存修改";
+      itemInput.focus();
+    };
+
+    window.deleteRecord = function(id) {
+      if (!confirm("確定要刪除這筆紀錄嗎？")) return;
+      records = records.filter(r => r.id !== id);
+      if (editingId === id) {
+        editingId = null;
+        submitBtn.textContent = "新增紀錄";
+      }
+      saveRecords();
+      render();
+    };
+
+    [searchInput, filterMethod, filterPaid].forEach(el => {
+      el.addEventListener("input", render);
+      el.addEventListener("change", render);
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["日期", "物品／項目", "金額", "付款方式", "付款狀態", "備註"];
+      const rows = records.map(r => [
+        r.date,
+        r.item,
+        r.amount,
+        r.method,
+        r.paid ? "已付款" : "未付款",
+        r.note || ""
+      ]);
+      const csvContent =
+        "\uFEFF" +
+        [headers, ...rows]
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+          .join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `記帳紀錄_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `記帳備份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const importFileInput = document.getElementById("importFileInput");
+    document.getElementById("importJsonBtn").addEventListener("click", () => importFileInput.click());
+    importFileInput.addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error("格式錯誤");
+          records = parsed;
+          saveRecords();
+          render();
+          alert("已成功匯入備份紀錄！");
+        } catch {
+          alert("匯入失敗，請確認檔案為有效的 JSON 備份檔。");
+        }
+      };
+      reader.readAsText(file);
+      importFileInput.value = "";
+    });
+
+    render();
+  </script>
+</body>
+</html>
